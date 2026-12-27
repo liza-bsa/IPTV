@@ -1,13 +1,24 @@
 # Télé Libre — interface IPTV
 
-Interface web type « bouquet TV » qui affiche des chaînes gratuites sous forme de grille,
-avec un lecteur intégré (HLS.js). La liste de chaînes est chargée en direct depuis la
-playlist publique **iptv-org/iptv** (licence CC0), filtrée sur la France.
+Interface web façon décodeur TV : une chaîne joue en plein écran en permanence, et un
+tiroir de chaînes coulisse depuis la gauche par-dessus la vidéo (qui continue de jouer)
+pour naviguer et changer de chaîne sans jamais quitter le direct. La liste de chaînes est
+chargée en direct depuis la playlist publique **iptv-org/iptv** (licence CC0), filtrée sur
+la France.
+
+## Commandes
+- **Flèches haut/bas** (ou les boutons ▲▼ à l'écran) : zapper d'une chaîne à l'autre.
+- **Entrée** / **M** (ou le bouton « ☰ Chaînes ») : ouvrir/fermer le tiroir des chaînes.
+- **Échap** (ou cliquer en dehors du tiroir) : fermer le tiroir.
+- **Chiffres** : taper un numéro de chaîne (comme sur une télécommande) pour y sauter
+  directement, validé après une courte pause.
+- Dans le tiroir : recherche, filtre par genre, clic sur une chaîne pour en changer — le
+  tiroir reste ouvert pour continuer à naviguer, la chaîne change derrière en direct.
 
 ## Fichiers
 - `index.html` — structure de la page
 - `style.css` — habillage visuel
-- `app.js` — récupération/parsing de la playlist M3U, grille, lecteur
+- `app.js` — récupération/parsing de la playlist M3U, lecture, tiroir, zapping
 
 ## Mettre ça dans ton dépôt `liza-bsa/IPTV`
 
