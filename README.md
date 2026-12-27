@@ -1,61 +1,34 @@
-# Télé Libre — interface IPTV
+# Télé Libre — interface IPTV gratuite
 
-Interface web façon décodeur TV : une chaîne joue en plein écran en permanence, et un
-tiroir de chaînes coulisse depuis la gauche par-dessus la vidéo (qui continue de jouer)
-pour naviguer et changer de chaîne sans jamais quitter le direct. La liste de chaînes est
-chargée en direct depuis la playlist publique **iptv-org/iptv** (licence CC0), filtrée sur
-la France.
+Interface web en grille avec lecteur modal pour parcourir et regarder des chaînes TV publiques gratuites directement dans le navigateur (sans serveur ni build, prête pour GitHub Pages).
 
-## Commandes
-- **Flèches haut/bas** (ou les boutons ▲▼ à l'écran) : zapper d'une chaîne à l'autre.
-- **Entrée** / **M** (ou le bouton « ☰ Chaînes ») : ouvrir/fermer le tiroir des chaînes.
-- **Échap** (ou cliquer en dehors du tiroir) : fermer le tiroir.
-- **Chiffres** : taper un numéro de chaîne (comme sur une télécommande) pour y sauter
-  directement, validé après une courte pause.
-- Dans le tiroir : recherche, filtre par genre, clic sur une chaîne pour en changer — le
-  tiroir reste ouvert pour continuer à naviguer, la chaîne change derrière en direct.
+Les listes de chaînes sont chargées en direct depuis **iptv-org/iptv** (CC0), avec possibilité d'ajouter d'autres playlists publiques légales (comme **Free-TV/IPTV**) ou tes propres fichiers `.m3u` / `.m3u8`.
+
+## Fonctionnalités
+- **Bouquet par défaut « Tout FR »** : fusion dédoublonnée de la France, de la francophonie, Pluto TV FR, Rakuten TV FR, BFM / RMC et Trace+.
+- **Accès rapide par catégories** : Films, Séries, Cinéma classique, Documentaires, Animation, Enfants, Comédie, Sport, Musique, Info, Divertissement, Culture, Science, Cuisine, Voyage, Monde entier (10 000+ chaînes), etc.
+- **Plateformes gratuites (FAST)** : Pluto TV, Rakuten TV, Samsung TV Plus, Roku, Tubi, Plex, Trace+ (FR, US, UK, CA, DE, ES, IT).
+- **Sélecteur par pays et par langue** : Belgique, Suisse, Canada, Maghreb, Afrique francophone, Outre-mer, Royaume-Uni, États-Unis, Espagne, Allemagne, Italie, Japon, Corée, etc.
+- **Favoris & historique** : étoile `★` sur chaque chaîne et onglet « Récents » enregistrés dans `localStorage`.
+- **Import « + Source »** : ajout d'une URL `.m3u` / `.m3u8`, import d'un fichier local, et préréglages `Free-TV/IPTV` en 1 clic.
+- **Lecteur modal amélioré** : indicateur de chargement, reprise automatique en cas d'erreur réseau/média HLS, zapping précédent/suivant (`‹`/`›` ou `←`/`→`), sélecteur de qualité et de piste audio, copie du flux, gestion des liens externes (YouTube/Dailymotion/pages web).
+- **Filtres utiles** : recherche instantanée, catégories traduites en français avec compteurs, filtre `HTTPS seul` (utile sur GitHub Pages), masquage des chaînes hors ligne détectées dans la session, et pagination fluide pour les grosses listes mondiales.
 
 ## Fichiers
-- `index.html` — structure de la page
-- `style.css` — habillage visuel
-- `app.js` — récupération/parsing de la playlist M3U, lecture, tiroir, zapping
+- `index.html` — structure de la page et modales (lecteur + sources)
+- `style.css` — thème sombre/ambre responsive
+- `sources.js` — catalogue des bouquets (`iptv-org/iptv`, `Free-TV/IPTV`) et traduction des genres
+- `app.js` — parsing M3U robuste, fusion/dédoublonnage, favoris, import, lecture HLS
 
-## Mettre ça dans ton dépôt `liza-bsa/IPTV`
-
-```bash
-git clone https://github.com/liza-bsa/IPTV.git
-cd IPTV
-# copie les 3 fichiers (index.html, style.css, app.js) à la racine du dépôt
-git add .
-git commit -m "Ajout de l'interface TV"
-git push
-```
+## Ajouter ses propres sources
+- **Depuis l'interface** : clique sur **« + Source »** pour coller une URL `.m3u`/`.m3u8` ou importer un fichier local.
+- **En dur dans le dépôt** : place un fichier `channels.m3u` à la racine et ajoute son entrée dans le tableau `BOUQUETS` de `sources.js`.
 
 ## Activer GitHub Pages
 1. Sur GitHub, va dans **Settings → Pages** du dépôt.
 2. Dans *Source*, choisis la branche `main` et le dossier `/ (root)`.
-3. Enregistre : le site sera servi à une adresse du type
-   `https://liza-bsa.github.io/IPTV/`.
-
-## Personnaliser la sélection de chaînes
-Dans `app.js`, la constante `PLAYLIST_URL` pointe vers :
-```
-https://iptv-org.github.io/iptv/countries/fr.m3u
-```
-Tu peux la remplacer par une autre playlist du même projet (par exemple
-`.../categories/news.m3u`, `.../languages/fra.m3u`), ou par ta propre playlist
-`.m3u` hébergée dans le dépôt (ex: `channels.m3u`) si tu veux composer
-toi-même la liste exacte des chaînes (France 2, France 3, Arte, etc.).
+3. Enregistre : le site sera servi à `https://liza-bsa.github.io/IPTV/`.
 
 ## À savoir
-- Ce sont des flux publics tiers répertoriés par iptv-org : certains peuvent être
-  hors ligne, géo-restreints ou changer d'adresse sans préavis. Le site gère
-  l'erreur proprement (message affiché) si un flux ne répond pas.
-- Aucune vidéo n'est hébergée dans ce dépôt — on ne fait que lire des liens
-  publics, dans un lecteur côté client.
-
-## Pistes d'évolution
-- Grouper les chaînes par bouquet (régional / national) avec des onglets.
-- Ajouter une grille de programme (EPG) via `iptv-org/epg`.
-- Mémoriser la dernière chaîne regardée (`localStorage`).
-- Ajouter une playlist "favoris" éditable.
+- Aucune vidéo n'est hébergée dans ce dépôt : ce sont des liens publics tiers. Certains flux peuvent être hors ligne, géo-restreints ou bloqués en `http://` depuis une page `https://`.
+- Ce projet ne scrape pas de sites de streaming protégés ou non autorisés.
