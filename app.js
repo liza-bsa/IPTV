@@ -1,25 +1,41 @@
 // Source de la playlist : projet public iptv-org/iptv (licence CC0).
-// Tu peux remplacer cette URL par ta propre playlist .m3u si tu veux
-// composer ta propre sélection de chaînes.
+// Remplace cette URL par ta propre playlist .m3u si tu veux composer
+// toi-même la sélection de chaînes.
 const PLAYLIST_URL = "https://iptv-org.github.io/iptv/countries/fr.m3u";
 
+const HUD_HIDE_DELAY = 3000;      // ms avant que le bandeau chaîne disparaisse
+const NUM_ENTRY_TIMEOUT = 1200;   // ms avant validation d'un numéro tapé
+
 const els = {
-  status: document.getElementById("status"),
-  grid: document.getElementById("grid"),
-  empty: document.getElementById("empty"),
-  genres: document.getElementById("genres"),
-  search: document.getElementById("search"),
-  overlay: document.getElementById("overlay"),
   video: document.getElementById("video"),
-  chNumber: document.getElementById("ch-number"),
-  chName: document.getElementById("ch-name"),
-  closeBtn: document.getElementById("close-btn"),
+  loading: document.getElementById("loading"),
   playerError: document.getElementById("player-error"),
+  hud: document.getElementById("hud"),
+  hudNumber: document.getElementById("hud-number"),
+  hudName: document.getElementById("hud-name"),
+  hudGroup: document.getElementById("hud-group"),
+  numEntry: document.getElementById("num-entry"),
+  zapUp: document.getElementById("zap-up"),
+  zapDown: document.getElementById("zap-down"),
+  menuBtn: document.getElementById("menu-btn"),
+  backdrop: document.getElementById("backdrop"),
+  drawer: document.getElementById("drawer"),
+  drawerClose: document.getElementById("drawer-close"),
+  search: document.getElementById("search"),
+  genres: document.getElementById("genres"),
+  list: document.getElementById("channel-list"),
+  empty: document.getElementById("empty"),
 };
 
-let channels = [];
+let channels = [];        // tous les canaux, dans l'ordre (= numérotation)
+let currentIndex = 0;
 let activeGenre = "Tout";
 let hls = null;
+let hudTimer = null;
+let numBuffer = "";
+let numTimer = null;
+
+/* ---------------- Parsing M3U ---------------- */
 
 function parseM3U(text) {
   const lines = text.split(/\r?\n/);
@@ -45,63 +61,129 @@ function parseM3U(text) {
   return out;
 }
 
+/* ---------------- Lecture ---------------- */
+
+function playIndex(index) {
+  if (!channels.length) return;
+  const n = channels.length;
+  currentIndex = ((index % n) + n) % n; // boucle en haut/en bas de la liste
+  const channel = channels[currentIndex];
+
+  els.playerError.classList.add("hidden");
+  els.hudNumber.textContent = String(currentIndex + 1).padStart(2, "0");
+  els.hudName.textContent = channel.name;
+  els.hudGroup.textContent = channel.group;
+  showHud();
+
+  if (Hls.isSupported()) {
+    if (!hls) {
+      hls = new Hls();
+      hls.attachMedia(els.video);
+      hls.on(Hls.Events.ERROR, (event, data) => {
+        if (data.fatal) showPlayerError();
+      });
+    }
+    hls.loadSource(channel.url);
+  } else if (els.video.canPlayType("application/vnd.apple.mpegurl")) {
+    els.video.src = channel.url;
+  } else {
+    showPlayerError();
+    return;
+  }
+
+  els.video.play().catch(() => {});
+  highlightActiveRow();
+}
+
+function showPlayerError() {
+  els.playerError.textContent =
+    "Ce flux est hors ligne ou inaccessible pour le moment — change de chaîne, certains flux publics tombent de temps en temps.";
+  els.playerError.classList.remove("hidden");
+}
+
+/* ---------------- HUD auto-hide ---------------- */
+
+function showHud() {
+  els.hud.classList.remove("fade");
+  clearTimeout(hudTimer);
+  hudTimer = setTimeout(() => {
+    if (!els.drawer.classList.contains("open")) {
+      els.hud.classList.add("fade");
+    }
+  }, HUD_HIDE_DELAY);
+}
+
+/* ---------------- Zap (haut/bas) ---------------- */
+
+function zap(delta) {
+  playIndex(currentIndex + delta);
+}
+
+/* ---------------- Tiroir des chaînes ---------------- */
+
+function openDrawer() {
+  els.drawer.classList.add("open");
+  els.backdrop.classList.add("open");
+  els.menuBtn.setAttribute("aria-expanded", "true");
+  els.hud.classList.remove("fade");
+  clearTimeout(hudTimer);
+  highlightActiveRow(true);
+}
+
+function closeDrawer() {
+  els.drawer.classList.remove("open");
+  els.backdrop.classList.remove("open");
+  els.menuBtn.setAttribute("aria-expanded", "false");
+  showHud();
+}
+
+function toggleDrawer() {
+  if (els.drawer.classList.contains("open")) closeDrawer();
+  else openDrawer();
+}
+
+function highlightActiveRow(scrollIntoView) {
+  const rows = els.list.querySelectorAll(".channel-row");
+  rows.forEach((row) => {
+    const isActive = Number(row.dataset.index) === currentIndex;
+    row.classList.toggle("active", isActive);
+    if (isActive && scrollIntoView) {
+      row.scrollIntoView({ block: "nearest" });
+    }
+  });
+}
+
+/* ---------------- Genres / recherche / liste ---------------- */
+
 function uniqueGenres(list) {
   const set = new Set(list.map((c) => c.group));
   return ["Tout", ...Array.from(set).sort((a, b) => a.localeCompare(b))];
 }
 
-function renderGenres(list) {
+function renderGenres() {
   els.genres.innerHTML = "";
-  uniqueGenres(list).forEach((g) => {
+  uniqueGenres(channels).forEach((g) => {
     const btn = document.createElement("button");
     btn.className = "genre-pill" + (g === activeGenre ? " active" : "");
     btn.textContent = g;
     btn.addEventListener("click", () => {
       activeGenre = g;
-      renderGenres(list);
-      applyFilters();
+      renderGenres();
+      renderList();
     });
     els.genres.appendChild(btn);
   });
 }
 
-function applyFilters() {
+function filteredChannels() {
   const q = els.search.value.trim().toLowerCase();
-  const filtered = channels.filter((c) => {
-    const matchesGenre = activeGenre === "Tout" || c.group === activeGenre;
-    const matchesQuery = !q || c.name.toLowerCase().includes(q);
-    return matchesGenre && matchesQuery;
-  });
-  renderGrid(filtered);
-}
-
-function renderGrid(list) {
-  els.grid.innerHTML = "";
-  els.empty.classList.toggle("hidden", list.length > 0);
-
-  list.forEach((c) => {
-    const tile = document.createElement("button");
-    tile.className = "tile";
-    tile.setAttribute("aria-label", "Regarder " + c.name);
-
-    const num = String(c.index + 1).padStart(2, "0");
-
-    tile.innerHTML = `
-      <div class="tile-top">
-        <span class="tile-number">CH ${num}</span>
-        <span class="tile-group">${escapeHtml(c.group)}</span>
-      </div>
-      <div class="tile-logo">
-        ${c.logo
-          ? `<img src="${escapeHtml(c.logo)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'fallback',textContent:'${escapeHtml(initials(c.name))}'}))">`
-          : `<div class="fallback">${escapeHtml(initials(c.name))}</div>`}
-      </div>
-      <div class="tile-name">${escapeHtml(c.name)}</div>
-    `;
-
-    tile.addEventListener("click", () => openPlayer(c));
-    els.grid.appendChild(tile);
-  });
+  return channels
+    .map((c, i) => ({ ...c, index: i }))
+    .filter((c) => {
+      const matchesGenre = activeGenre === "Tout" || c.group === activeGenre;
+      const matchesQuery = !q || c.name.toLowerCase().includes(q);
+      return matchesGenre && matchesQuery;
+    });
 }
 
 function initials(name) {
@@ -120,75 +202,97 @@ function escapeHtml(str) {
   }[m]));
 }
 
-function openPlayer(channel) {
-  els.chNumber.textContent = String(channel.index + 1).padStart(2, "0");
-  els.chName.textContent = channel.name;
-  els.playerError.classList.add("hidden");
-  els.overlay.classList.remove("hidden");
+function renderList() {
+  const list = filteredChannels();
+  els.list.innerHTML = "";
+  els.empty.classList.toggle("hidden", list.length > 0);
 
-  stopPlayback();
+  list.forEach((c) => {
+    const row = document.createElement("button");
+    row.className = "channel-row" + (c.index === currentIndex ? " active" : "");
+    row.dataset.index = c.index;
 
-  if (Hls.isSupported()) {
-    hls = new Hls();
-    hls.loadSource(channel.url);
-    hls.attachMedia(els.video);
-    hls.on(Hls.Events.ERROR, (event, data) => {
-      if (data.fatal) showPlayerError();
-    });
-  } else if (els.video.canPlayType("application/vnd.apple.mpegurl")) {
-    els.video.src = channel.url;
-  } else {
-    showPlayerError();
-    return;
-  }
+    row.innerHTML = `
+      <span class="row-number">${String(c.index + 1).padStart(2, "0")}</span>
+      <span class="row-logo">
+        ${c.logo
+          ? `<img src="${escapeHtml(c.logo)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'fallback',textContent:'${escapeHtml(initials(c.name))}'}))">`
+          : `<span class="fallback">${escapeHtml(initials(c.name))}</span>`}
+      </span>
+      <span class="row-text">
+        <span class="row-name">${escapeHtml(c.name)}</span>
+        <span class="row-group">${escapeHtml(c.group)}</span>
+      </span>
+    `;
 
-  els.video.play().catch(() => {});
+    // Changer de chaîne en cliquant une ligne — le tiroir reste ouvert
+    // pour continuer à naviguer, comme sur un décodeur.
+    row.addEventListener("click", () => playIndex(c.index));
+    els.list.appendChild(row);
+  });
 }
 
-function showPlayerError() {
-  els.playerError.textContent =
-    "Ce flux est hors ligne ou inaccessible pour le moment. Les chaînes de cette liste sont des flux publics tiers, certaines ne sont pas toujours disponibles — essaie une autre chaîne.";
-  els.playerError.classList.remove("hidden");
+/* ---------------- Saisie numérique (façon télécommande) ---------------- */
+
+function handleDigit(d) {
+  numBuffer += d;
+  els.numEntry.textContent = numBuffer;
+  els.numEntry.classList.remove("hidden");
+  clearTimeout(numTimer);
+  numTimer = setTimeout(() => {
+    const target = parseInt(numBuffer, 10) - 1;
+    if (!Number.isNaN(target) && target >= 0 && target < channels.length) {
+      playIndex(target);
+    }
+    numBuffer = "";
+    els.numEntry.classList.add("hidden");
+  }, NUM_ENTRY_TIMEOUT);
 }
 
-function stopPlayback() {
-  if (hls) {
-    hls.destroy();
-    hls = null;
-  }
-  els.video.removeAttribute("src");
-  els.video.load();
-}
+/* ---------------- Évènements ---------------- */
 
-function closePlayer() {
-  els.overlay.classList.add("hidden");
-  stopPlayback();
-}
+els.menuBtn.addEventListener("click", toggleDrawer);
+els.drawerClose.addEventListener("click", closeDrawer);
+els.backdrop.addEventListener("click", closeDrawer);
+els.zapUp.addEventListener("click", () => zap(-1));
+els.zapDown.addEventListener("click", () => zap(1));
+els.search.addEventListener("input", renderList);
 
-els.closeBtn.addEventListener("click", closePlayer);
-els.overlay.addEventListener("click", (e) => {
-  if (e.target === els.overlay) closePlayer();
-});
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") closePlayer();
+  if (e.key === "ArrowUp") { e.preventDefault(); zap(-1); }
+  else if (e.key === "ArrowDown") { e.preventDefault(); zap(1); }
+  else if (e.key === "Enter" || e.key.toLowerCase() === "m") { toggleDrawer(); }
+  else if (e.key === "Escape") { closeDrawer(); }
+  else if (/^[0-9]$/.test(e.key)) { handleDigit(e.key); }
 });
-els.search.addEventListener("input", applyFilters);
+
+// Montre le HUD quand on bouge la souris ou touche l'écran, même sans zapper.
+["mousemove", "touchstart"].forEach((evt) => {
+  document.getElementById("tv").addEventListener(evt, () => {
+    if (!els.drawer.classList.contains("open")) showHud();
+  });
+});
+
+/* ---------------- Démarrage ---------------- */
 
 async function init() {
   try {
     const res = await fetch(PLAYLIST_URL);
     if (!res.ok) throw new Error("HTTP " + res.status);
     const text = await res.text();
-    const parsed = parseM3U(text).map((c, i) => ({ ...c, index: i }));
-    channels = parsed;
-    els.status.textContent = parsed.length + " chaînes";
-    renderGenres(channels);
-    renderGrid(channels);
+    channels = parseM3U(text);
+
+    if (!channels.length) throw new Error("playlist vide");
+
+    renderGenres();
+    renderList();
+    playIndex(0);
+    els.loading.classList.add("hidden");
   } catch (err) {
-    els.status.textContent = "échec du chargement du bouquet";
-    els.empty.textContent =
-      "Impossible de charger la liste de chaînes (" + err.message + "). Vérifie ta connexion ou l'URL de la playlist dans app.js.";
-    els.empty.classList.remove("hidden");
+    els.loading.classList.add("hidden");
+    els.playerError.textContent =
+      "Impossible de charger la grille de chaînes (" + err.message + "). Vérifie ta connexion ou l'URL de la playlist dans app.js.";
+    els.playerError.classList.remove("hidden");
   }
 }
 
