@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chaînes — IPTV gratuites</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%230D1117%22/><circle cx=%2250%22 cy=%2250%22 r=%2218%22 fill=%22%23FFB020%22/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="tally"></span>
+    <span class="brand-name">TÉLÉ<span class="brand-dim">LIBRE</span></span>
+  </div>
+  <div class="search-wrap">
+    <input id="search" type="text" placeholder="Chercher une chaîne…" autocomplete="off">
+  </div>
+  <div class="status" id="status">chargement du bouquet…</div>
+</header>
+
+<nav class="genre-rail" id="genres" aria-label="Genres"></nav>
+
+<main>
+  <section id="grid" class="grid" aria-live="polite"></section>
+  <p id="empty" class="empty hidden">Aucune chaîne ne correspond à ta recherche.</p>
+</main>
+
+<footer class="foot">
+  Flux publics indexés par <a href="https://github.com/iptv-org/iptv" target="_blank" rel="noopener">iptv-org/iptv</a> (CC0). Certaines chaînes peuvent être hors ligne ou géo-restreintes selon la source.
+</footer>
+
+<div class="player-overlay hidden" id="overlay">
+  <div class="player-shell">
+    <div class="player-head">
+      <span class="ch-number" id="ch-number">01</span>
+      <span class="ch-name" id="ch-name">—</span>
+      <span class="live-dot" id="live-dot">● DIRECT</span>
+      <button class="close-btn" id="close-btn" aria-label="Fermer">✕</button>
+    </div>
+    <div class="video-wrap">
+      <video id="video" controls playsinline autoplay></video>
+      <p id="player-error" class="player-error hidden"></p>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
